@@ -66,12 +66,12 @@ Give the wet case two zero scores instead. For this runtime, give that row zero 
 
 ## 3. Compile a small language
 
-The runtime operates on arrays. Now make a program into data so you can inspect it, run it two ways and optimize it later. Build only the constructs you use.
+Think back to your C++ autodiff project. There, you could follow an operation through a computation graph and ask where its gradient went. Here, follow a variable through the program and ask which axis holds it, what each entry means and when the axis can disappear. Make the program itself a list of instructions so you can run it two ways.
 
 - [ ] **Session 1 · `ir.py`.** Represent constants, variable reads, comparisons, sampling, conditions, marginalization and return with Python dataclasses. Write the delay model as a list of these instructions. A Python parser can wait.
 - [ ] **Session 2 · `reference.py`.** Generalize the two loops into an interpreter over a dictionary from assignments to masses. Use small rational weights with `fractions.Fraction`. Keep this path independent of NumPy and the runtime. Accumulate mass when different assignments collapse to the same output.
 - [ ] **Session 3 · `compiler.py`.** Walk the instructions once to produce a reusable sequence of array operations. Resolve names to axes, record shapes, and arrange results in return order. Print the operation trace. Run the same compiled delay model with two different priors.
-- [ ] **Session 4.** Add deterministic XOR using one-hot scores. Add `If` by splitting mass with complementary masks, applying each branch, aligning output axes and adding. Reproduce Figure 8(b). Check that the merged mass is 0.75 and the posterior for the binary output is `[0.7, 0.3]`. Explain how normalizing inside either branch can erase its weight.
+- [ ] **Session 4.** Add deterministic XOR using one-hot scores and rerun Project 1. Add `If` by splitting mass with complementary masks, applying each branch, aligning output axes and adding. Reproduce Figure 8(b). Check that the merged mass is 0.75 and the posterior for the binary output is `[0.7, 0.3]`. Explain how normalizing inside either branch can erase its weight.
 
 **Pass when** `python3 -m unittest discover -s tests` compares every named output entry and the evidence for 30 small, seeded programs. Include equal-sized axes, reversed returns and a masked zero row. Deliberately swap two equal-sized axes. Keep a minimal failing example as a regression test and fix the swap.
 
