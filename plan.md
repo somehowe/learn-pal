@@ -1,6 +1,97 @@
 # Learn PAL by rebuilding it
 
-**Start here.** Create `reliability.py` in this repo and give yourself 45 minutes for [the first build](#1-rebuild-the-reliability-model). Leave the notebooks closed until you have a prediction. Python 3 and NumPy are enough for the first five projects.
+**Pick up at [Session 3](#session-3--finish-the-named-tensor-runtime).** The reliability and gambler's ruin examples already run with Python 3 and NumPy. To start from scratch, try [the first build](#1-rebuild-the-reliability-model) before opening the notebooks.
+
+## The next four days
+
+**Question for a five-minute demo.** When does a compiler avoid storing a whole joint distribution if the very next operation sums out an axis? Use the same transition and inputs for both versions of the benchmark. Keep the public examples and measurements independent of upstream source and private materials.
+
+### Session 3 — Finish the named tensor runtime
+
+Allow 20 minutes on `feat/tensor-runtime`. Keep the existing `State`, `axis`, `add_independent` and prize example in `runtime.py`.
+
+- [ ] **Predict the grids.** Run `python3 -B runtime.py`. The axes are `("bonus", "prize")` and the shape is `(2, 3)`. Draw the prize and bonus values at each of the six positions. Which three cells pay at least two coins?
+- [ ] **Type the methods below.** Use the names to find an axis. Explain why removing a variable means changing both the array and the names.
+- [ ] **Check the result.** The prize query gives `0.26`. Eliminating bonus recovers `[0.5, 0.3, 0.2]`. Explain why the original distribution comes back.
+
+<details>
+<summary>Type along in runtime.py after making your prediction</summary>
+
+Inside `State`, below `add_independent` and above the main block, type these two methods.
+
+```python
+    def values(self, name):
+        i = self.axis(name)
+        shape = [1] * self.mass.ndim
+        shape[i] = self.mass.shape[i]
+        line = np.arange(shape[i]).reshape(shape)
+        return np.broadcast_to(line, self.mass.shape)
+
+    def marginalize(self, name):
+        i = self.axis(name)
+        names = self.names[:i] + self.names[i + 1:]
+        mass = self.mass.sum(axis=i)
+        return State(names, np.asarray(mass))
+```
+
+For `"prize"`, the line has shape `(1, 3)`. Broadcasting repeats it across the two bonus outcomes. For `"bonus"`, the line has shape `(2, 1)`. The two tuple slices keep everything before and after the removed name. The sum removes the same position in the tensor.
+
+Append this inside the existing main block. Run `python3 -B runtime.py` again.
+
+```python
+    prize_values = game.values("prize")
+    bonus_values = game.values("bonus")
+    total = prize_values + bonus_values
+    print(total)
+    print(game.mass[total >= 2].sum())
+
+    original = game.marginalize("bonus")
+    print(original.names)
+    print(original.mass)
+```
+
+</details>
+
+**Git checkpoint.** Review `git diff -- runtime.py`, stage that file and use `feat(runtime): add named value grids and marginalization`. Keep this plan in a separate `docs(plan)` commit. Review `git log --oneline main..HEAD` and merge this milestone before starting conditional sampling.
+
+<details>
+<summary>Optional follow-up · catch an axis swap with the reliability example</summary>
+
+Use the existing `start` inside the main block. Predict which component occupies the first axis.
+
+```python
+    a = start.add_independent("A", [0.2, 0.8])
+    ab = a.add_independent("B", [0.4, 0.6])
+    print(ab.names, ab.mass)
+    keep = (ab.values("A") == 1) | (ab.values("B") == 1)
+    kept = State(ab.names, ab.mass * keep)
+    evidence = kept.mass.sum()
+    print(evidence)
+    print(kept.marginalize("B").mass / evidence)
+    print(kept.marginalize("A").mass / evidence)
+```
+
+New axes go first. In `("B", "A")` order, `ab.mass[0, 1]` is the chance that A works and B fails, or `0.32`. Transpose the table to compare with Session 1. The last three prints should give `0.92`, roughly `[0.1304, 0.8696]` for A and `[0.3478, 0.6522]` for B. Explain which variable each sum eliminates.
+
+</details>
+
+### Day 2 — Learn what an observation changes
+
+- [ ] **60–90 minutes.** In [Project 2](#2-build-a-tensor-runtime), implement conditional sampling, conditioning and posterior normalization. Run the rain and delay example. With axes `("delay", "rain")`, normalize each column over delay. Explain why scaling both wet-weather scores by ten leaves the answer unchanged.
+- [ ] **One check.** Predict the two surviving masses, evidence and posterior before printing them. Keep a short example that shows why `add_independent` alone cannot model the dependency.
+
+### Day 3 — Compare two ways to advance a distribution
+
+- [ ] **60–90 minutes.** Start a small NumPy benchmark in `bench.py`. Use the seven-state gambler's ruin example to check the math against `step`. Then use a shared dense column-normalized matrix `T` and a batch of row distributions `prior` of shape `(B, K)`. Compare `(T[None, :, :] * prior[:, None, :]).sum(axis=2)` with `prior @ T.T`. Explain the transpose.
+- [ ] Start with `B = 32` and `K = 7, 16, 64`. Match inputs and dtype, compare all output entries, then measure 1 and 100 steps. Predict `B * K * K * itemsize` bytes for a materialized joint. Keep that estimate separate from measured peak memory. Label dense synthetic inputs separately from the two-neighbor betting model.
+
+### Day 4 — Try JAX and explain the result
+
+- [ ] **60–90 minutes.** Port both dense updates to JAX on CPU first. Use [`lax.scan`](https://docs.jax.dev/en/latest/_autosummary/jax.lax.scan.html) to carry just the distribution and return `None` for the per-step output. JIT the full run. Follow the [JAX timing guide](https://docs.jax.dev/en/latest/benchmarking.html) to separate transfer, first call and synchronized warm runs. Record the device, dtype, maximum error and median of 20 warm runs using [Project 7](#7-test-one-optimization).
+- [ ] **If a GPU is available**, repeat the same cases and inspect a trace for the predicted intermediate. If access or setup takes too long, finish with CPU measurements. Timing alone cannot establish fusion.
+- [ ] **Show the work.** Write a short `README.md` with the question, one command to reproduce the experiment, one results table, one limitation and one open question. An informative slowdown is a useful result. Keep the scope to the two updates until a measurement motivates a kernel.
+
+## Longer learning plan
 
 **Finish line.** Take a small probabilistic program, predict what arrays PAL will generate, verify every answer against an independent implementation, and show where one optimization saves memory or time. Bring a five-minute demo and one open question to a research conversation.
 
