@@ -28,9 +28,9 @@ if __name__ == "__main__":
 
     T = transition_matrix(p_win)
     for turn in range(1, 21):
-        joint = T * state[None, :]
-        # calc joint probability
-        after = joint.sum(axis=1)
+        # matrix multiplication
+        # Equivalent to (T * state[None, :]).sum(axis=1)
+        after = T @ state
         np.testing.assert_allclose(after, step(state, p_win))
         state = after
 
