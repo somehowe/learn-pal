@@ -11,15 +11,28 @@ def step(state, p_win):
         after[coins + 1] += mass * p_win
     return after
 
+def transition_matrix(p_win):
+    T = np.zeros((7, 7))
+    T[0, 0] = 1.0
+    T[6, 6] = 1.0
+    # 1 to 6 not including 6
+    for coins in range(1, 6):
+        T[coins - 1, coins] = 1 - p_win
+        T[coins + 1, coins] = p_win
+    return T
+
 if __name__ == "__main__":
     p_win = 0.45
     state = np.zeros(7)
     state[3] = 1.0
 
+    T = transition_matrix(p_win)
     for turn in range(1, 21):
-        state = step(state, p_win)
-        print(f"Round {turn}")
-        print(state.round(6))
+        joint = T * state[None, :]
+        # calc joint probability
+        after = joint.sum(axis=1)
+        np.testing.assert_allclose(after, step(state, p_win))
+        state = after
 
     print(f"Ruin: {state[0]:.2%}")
     print(f"Reached 6: {state[6]:.2%}")
