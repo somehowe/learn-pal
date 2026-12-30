@@ -2,6 +2,25 @@ from dataclasses import dataclass
 
 import numpy as np
 
+def normalize_scores(scores):
+    weights = np.asarray(scores, dtype=float)
+
+    if weights.ndim == 0 or weights.shape[0] == 0:
+        raise ValueError("Expected at least one possible outcome")
+
+    # all are finite
+    if not np.isfinite(weights).all() or (weights < 0).any():
+        raise ValueError("Scores must be finite and nonnegative")
+
+    # safe division to have it be 1 by 2 for when we broadcast
+    totals = weights.sum(axis=0, keepdims=True)
+
+    # zeros like the weight array with the same shape and dims
+    probs = np.zeros_like(weights)
+
+    np.divide(weights, totals, out=probs, where=totals > 0)
+
+    return probs
 
 @dataclass
 class State:
@@ -16,6 +35,7 @@ class State:
             raise ValueError(f"{name} already exists")
         probs = np.array(probs, dtype=float)
         names = (name,) + self.names
+        # we assume indepenedence
         mass = np.multiply.outer(probs, self.mass)
         return State(names, mass)
 
@@ -36,6 +56,21 @@ class State:
         name = self.names[:i] + self.names[i + 1:]
         mass = self.mass.sum(axis=i)
         return State(name, np.asarray(mass))
+
+    def sample(self, name, scores):
+        if name in self.names:
+            raise ValueError(f"{name} already exists")
+
+        probs = normalize_scores(scores)
+
+        if probs.shape[1:] != self.mass.shape:
+            raise ValueError(
+                "Score dimensions must match existing state"
+            )
+
+        mass = probs * self.mass
+
+        return State((name,) + self.names, mass)
     
 if __name__ == "__main__":
     start = State((), np.array(1.0))
