@@ -49,6 +49,16 @@ class State:
         line = np.arange(shape[i]).reshape(shape)
         return np.broadcast_to(line, self.mass.shape)
 
+    def condition(self, mask):
+        """Keep the mass of matching outcomes without normalizing it."""
+        mask = np.asarray(mask, dtype=bool)
+        if mask.shape != self.mass.shape:
+            raise ValueError("Expected a mask matching the state")
+        return State(self.names, self.mass * mask)
+
+    def evidence(self):
+        return float(self.mass.sum())
+
     # eliminates a random variable by summing over
     # all of its values
     def marginalize(self, name):
@@ -95,8 +105,7 @@ if __name__ == "__main__":
     print(total)
     keep = total >= 2
     print(keep)
-    probability = game.mass[keep].sum()
-    print(probability) # all that is left
+    print(game.condition(keep).evidence())
     original = game.marginalize("bonus")
     print(original.names)
     print(original.mass)
