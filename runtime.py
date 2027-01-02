@@ -50,7 +50,7 @@ class State:
         return np.broadcast_to(line, self.mass.shape)
 
     def condition(self, mask):
-        """Keep the mass of matching outcomes without normalizing it."""
+        # keep the mass of matching outcomes without normalizing it
         mask = np.asarray(mask, dtype=bool)
         if mask.shape != self.mass.shape:
             raise ValueError("Expected a mask matching the state")
@@ -58,6 +58,17 @@ class State:
 
     def evidence(self):
         return float(self.mass.sum())
+
+    # updates it with new values once we have done
+    # the mask which is basically the thing that gave 
+    # us the new information after 
+    def posterior(self):
+        total = self.evidence()
+
+        if total == 0:
+            raise ValueError("Cannot compute a posterior with zero evidence")
+
+        return self.mass / total
 
     # eliminates a random variable by summing over
     # all of its values
